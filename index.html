@@ -1,1 +1,121 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAPGYM | إدارة النادي</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#eee;font-family:Arial,sans-serif}
+header{padding:22px;text-align:center;border-bottom:1px solid #b99b50}
+.logo{font-size:34px;font-weight:900;color:#d7b65d;letter-spacing:3px}
+.sub{color:#aaa;margin-top:7px}
+main{max-width:850px;margin:25px auto;padding:15px}
+.panel{background:#1c1c1c;border:1px solid #39332a;border-radius:16px;padding:22px;margin-bottom:18px}
+h2{color:#d7b65d;margin-top:0}
+input,button{width:100%;padding:14px;margin:8px 0;border-radius:9px;font-size:16px}
+input{background:#111;color:white;border:1px solid #555}
+button{background:#c5a34e;border:0;font-weight:bold;cursor:pointer;color:#111}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.stat{background:#292929;border-radius:12px;padding:18px;text-align:center}
+.stat b{display:block;color:#d7b65d;font-size:27px;margin-top:10px}
+.muted{color:#aaa;font-size:14px}
+.hidden{display:none}
+#message{color:#e6c76d;line-height:1.7}
+footer{text-align:center;color:#777;padding:25px}
+@media(max-width:450px){.grid{grid-template-columns:1fr 1fr}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">CAPGYM</div>
+<div class="sub">قوتك تبدأ من هنا</div>
+</header>
+<main>
+<section class="panel" id="loginBox">
+<h2>دخول الإدارة</h2>
+<p class="muted">سجل الدخول بالبريد الإلكتروني وكلمة المرور الخاصة بك</p>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="login()">تسجيل الدخول</button>
+<p id="message"></p>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="panel">
+<h2>أهلاً بك في CAPGYM</h2>
+<p class="muted">لوحة متابعة وإدارة النادي</p>
+<div class="grid">
+<div class="stat">العملاء<b id="customers">—</b></div>
+<div class="stat">الاشتراكات<b id="memberships">—</b></div>
+<div class="stat">الحضور<b id="attendance">—</b></div>
+<div class="stat">المنتجات<b id="products">—</b></div>
+<div class="stat">العروض<b id="offers">—</b></div>
+<div class="stat">المعاملات المالية<b id="finance">—</b></div>
+</div>
+</div>
+<div class="panel">
+<h2>حالة الاتصال</h2>
+<p id="connection">جاري الاتصال...</p>
+<button onclick="refreshData()">تحديث البيانات</button>
+<button onclick="logout()">تسجيل الخروج</button>
+</div>
+</section>
+</main>
+<footer>CAPGYM © 2026</footer>
+<script>
+const db=window.supabase.createClient(
+'https://yezgczawasoqhpzhwzxp.supabase.co',
+'sb_publishable_IUTh4RFRATvPEfXm_3h5Ww_2Jcd6nSh'
+);
+
+async function login(){
+const message=document.getElementById('message');
+const email=document.getElementById('email').value.trim();
+const password=document.getElementById('password').value;
+if(!email||!password){message.textContent='اكتب البريد الإلكتروني وكلمة المرور';return}
+message.textContent='جاري تسجيل الدخول...';
+const {data,error}=await db.auth.signInWithPassword({email,password});
+if(error){message.textContent='تعذر الدخول: '+error.message;return}
+const {data:profile,error:profileError}=await db.from('profiles')
+.select('role').eq('id',data.user.id).single();
+if(profileError||profile.role!=='admin'){
+await db.auth.signOut();
+message.textContent='هذا الحساب ليس حساب مدير';
+return;
+}
+document.getElementById('loginBox').classList.add('hidden');
+document.getElementById('dashboard').classList.remove('hidden');
+refreshData();
+}
+
+async function getCount(table,id){
+const {count,error}=await db.from(table).select('*',{count:'exact',head:true});
+document.getElementById(id).textContent=error?'—':count;
+return !error;
+}
+
+async function refreshData(){
+document.getElementById('connection').textContent='جاري تحميل البيانات...';
+const results=await Promise.all([
+getCount('customers','customers'),
+getCount('memberships','memberships'),
+getCount('attendance','attendance'),
+getCount('products','products'),
+getCount('offers','offers'),
+getCount('financial_transactions','finance')
+]);
+document.getElementById('connection').textContent=
+results.every(Boolean)?'متصل بقاعدة البيانات':'تم الدخول، لكن بعض البيانات غير متاحة';
+}
+
+async function logout(){
+await db.auth.signOut();
+location.reload();
+}
+</script>
+</body>
+</html>
+
